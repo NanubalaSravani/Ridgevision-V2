@@ -18,7 +18,7 @@ pinned: false
 
 **LeakSafe-CGN** — A biologically decoupled hierarchical multi-task network with continuous ridge-orientation guidance, higher-order Grad-CAM++ causal attribution, and Split Conformal Prediction abstention for clinical safety screening.
 
-# 🔗 **Live Demo:** [(RidgeVision AI)](https://ridgevision-ai.onrender.com)
+# 🔗 **Live Demo:** [(RidgeVision AI)](https://ridgevision.onrender.com)
 
 📂 **Repository:** [https://github.com/NanubalaSravani/Ridgevision-V2](https://github.com/NanubalaSravani/Ridgevision-V2)
 
