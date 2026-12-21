@@ -10,6 +10,14 @@ Open [the scanner](http://127.0.0.1:8000/). The page requests camera access only
 
 Camera photos differ from contact scans. The model is experimental and has no validation for determining a person's blood type from these captures. Phone unlock and laptop sign-in readers use [device-local verification](https://www.w3.org/TR/webauthn-2/#sctn-authenticator-biometrics) and do not provide fingerprint images to the website.
 
+## Image clarity and colors
+
+The camera checks exposure, contrast and fine detail twice a second on the device. These hints cannot verify that an image contains a fingerprint. If the lines remain unclear, select **Upload a fingerprint on paper** and choose a well-lit, closely cropped photo of a single ink impression on white paper.
+
+The review screen converts each image to grayscale, estimates the background from its edges and adjusts contrast for dark ridges on white. Use **Reverse colors** if the estimate is wrong. Analysis receives the same PNG shown in the preview. File uploads larger than 2048 pixels on their longest side are scaled down to keep processing practical on phones.
+
+Run `node tests/print-image.test.cjs` from the project root to check the image processing and clarity hints with synthetic patterns.
+
 ## Futronic FS88H on Windows
 
 1. Connect the reader, install the [Futronic USB driver](https://www.futronic-tech.com/download.php) if needed, and close other applications using the reader.

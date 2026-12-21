@@ -6,6 +6,9 @@
   const preview = get('preview');
   const capture = get('capture');
   const analyze = get('analyze');
+  const reverse = get('reverse');
+  const clarity = get('clarity');
+  const paperUpload = get('paper-upload');
   const input = get('file-input');
   const drop = get('drop-zone');
   const list = get('camera-list');
@@ -16,6 +19,8 @@
   let file;
   let source;
   let imageUrl;
+  let printPixels;
+  let qualityTimer;
 
   function show(state, title, instructions, status) {
     scanner.dataset.state = state;
@@ -26,6 +31,9 @@
     get('usb-setup').hidden = state !== 'usb-setup';
     get('camera-controls').hidden = state !== 'camera';
     get('review').hidden = state !== 'review';
+    reverse.hidden = state !== 'review';
+    clarity.hidden = true;
+    paperUpload.hidden = state !== 'camera' && !(state === 'review' && source === 'camera');
     get('cancel').hidden = state === 'idle';
     get('sample').hidden = state === 'camera' || state === 'review';
     feed.hidden = state !== 'camera';
@@ -34,6 +42,7 @@
   }
 
   function stopCamera() {
+    clearInterval(qualityTimer);
     feed.srcObject?.getTracks().forEach(track => track.stop());
     feed.srcObject = null;
     capture.disabled = true;
@@ -48,7 +57,9 @@
     stopCamera();
     preview.removeAttribute('src');
     if (imageUrl) URL.revokeObjectURL(imageUrl);
-    file = imageUrl = null;
+    file = imageUrl = printPixels = null;
+    reverse.setAttribute('aria-pressed', 'false');
+    reverse.disabled = analyze.disabled = false;
     input.value = '';
     return operation.signal;
   }
@@ -65,26 +76,105 @@
     get('open-camera').focus({ preventScroll: true });
   }
 
+  const guidance = {
+    dark: ['Too dark', 'Use more even light and move shadows off the print.'],
+    bright: ['Too bright', 'Move away from glare. Bring the fingerprint closer to fill the square.'],
+    contrast: ['Low contrast', 'Try a darker ink impression on plain white paper.'],
+    soft: ['Fine lines are hard to see', 'Hold still and adjust the distance until the ridges come into focus.'],
+    good: ['Good image detail', 'Check that individual ridge lines are visible.'],
+  };
+
+  function checkClarity(frame) {
+    const quality = PrintImage.clarity(frame);
+    if (clarity.hidden || clarity.dataset.quality !== quality) {
+      clarity.dataset.quality = quality;
+      const [title, hint] = guidance[quality];
+      get('clarity-title').textContent = title;
+      get('clarity-hint').textContent = hint;
+      clarity.hidden = false;
+    }
+  }
+
+  function sampleFrame(element, width, height, ctx) {
+    const side = Math.min(width, height);
+    ctx.drawImage(element, (width - side) / 2, (height - side) / 2, side, side, 0, 0, 256, 256);
+    return ctx.getImageData(0, 0, 256, 256);
+  }
+
+  function clarityContext() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    return canvas.getContext('2d', { willReadFrequently: true });
+  }
+
+  async function renderPrint(signal) {
+    const canvas = document.createElement('canvas');
+    canvas.width = printPixels.width;
+    canvas.height = printPixels.height;
+    canvas.getContext('2d').putImageData(printPixels, 0, 0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (signal.aborted) return;
+    if (!blob) throw new Error('Could not prepare the image.');
+    const next = new File([blob], source + '.png', { type: 'image/png' });
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = URL.createObjectURL(next);
+    preview.src = imageUrl;
+    await preview.decode();
+    if (!signal.aborted) file = next;
+  }
+
+  reverse.onclick = async () => {
+    const { signal } = operation;
+    reverse.disabled = analyze.disabled = true;
+    try {
+      PrintImage.reverse(printPixels);
+      await renderPrint(signal);
+      if (!signal.aborted) reverse.setAttribute('aria-pressed', reverse.getAttribute('aria-pressed') !== 'true');
+    } catch {
+      if (!signal.aborted) reset('Could not reverse the image. Try capturing it again.');
+    } finally {
+      if (!signal.aborted) reverse.disabled = analyze.disabled = false;
+    }
+  };
+
   async function review(candidate, method) {
     const signal = begin();
-    if (!candidate?.size || !/^image\/(png|jpeg|bmp|x-ms-bmp|webp)$/i.test(candidate.type)) {
+    if (method !== 'camera' && (!candidate?.size || !/^image\/(png|jpeg|bmp|x-ms-bmp|webp)$/i.test(candidate.type))) {
       return reset('Choose a PNG, JPG, BMP or WebP image.');
     }
     show('loading', 'Preparing image', 'Checking your image on this device.', 'Loading');
-    imageUrl = URL.createObjectURL(candidate);
-    preview.src = imageUrl;
+    source = method;
+    let rawUrl;
     try {
-      await preview.decode();
+      let canvas = candidate;
+      if (method !== 'camera') {
+        const original = new Image();
+        rawUrl = URL.createObjectURL(candidate);
+        original.src = rawUrl;
+        await original.decode();
+        if (signal.aborted) return;
+        canvas = document.createElement('canvas');
+        const scale = Math.min(1, 2048 / Math.max(original.naturalWidth, original.naturalHeight));
+        canvas.width = Math.max(1, Math.round(original.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(original.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(original, 0, 0, canvas.width, canvas.height);
+      }
+      printPixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      PrintImage.normalize(printPixels);
+      await renderPrint(signal);
+      if (signal.aborted) return;
+      get('retake').textContent = method === 'upload' ? 'Choose another image' : 'Retake';
+      show('review', 'Review fingerprint', 'Look for black ridges on white. Reverse the colors if needed. Analyze sends the image shown here.', 'Image ready');
+      if (method !== 'usb') checkClarity(sampleFrame(canvas, canvas.width, canvas.height, clarityContext()));
+      analyze.focus({ preventScroll: true });
     } catch {
       if (!signal.aborted) reset('Could not read this image. Try a different file or retake the scan.');
-      return;
+    } finally {
+      if (rawUrl) URL.revokeObjectURL(rawUrl);
     }
-    if (signal.aborted) return;
-    file = candidate;
-    source = method;
-    get('retake').textContent = source === 'upload' ? 'Choose another image' : 'Retake';
-    show('review', 'Review fingerprint', 'Check that the ridges are clear. Analyze sends this image to the RidgeVision server for research analysis.', 'Image ready');
-    analyze.focus({ preventScroll: true });
   }
 
   async function showCameras(track, signal) {
@@ -103,7 +193,7 @@
     if (!navigator.mediaDevices?.getUserMedia) {
       return reset('Live capture needs HTTPS or localhost and a supported browser. You can also upload a photo.');
     }
-    show('camera', 'Camera capture', 'Center one fingertip or a printed fingerprint in the square. Use bright, even light and wait for the ridges to come into focus.', 'Opening camera');
+    show('camera', 'Camera capture', 'Center one fingerprint in the square. If the ridges stay blurry, upload a clear photo of an ink print on white paper.', 'Opening camera');
     get('cancel').focus({ preventScroll: true });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -123,6 +213,14 @@
       await feed.play();
       if (signal.aborted) return;
       get('scanner-status').textContent = 'Live camera';
+      const ctx = clarityContext();
+      const sample = () => {
+        if (feed.readyState >= 2 && feed.videoWidth && feed.videoHeight) {
+          checkClarity(sampleFrame(feed, feed.videoWidth, feed.videoHeight, ctx));
+        }
+      };
+      sample();
+      qualityTimer = setInterval(sample, 500);
       capture.disabled = false;
       capture.focus({ preventScroll: true });
       showCameras(track, signal);
@@ -138,7 +236,6 @@
   }
 
   capture.onclick = () => {
-    const { signal } = operation;
     const { videoWidth: w, videoHeight: h } = feed;
     if (!w || !h || feed.readyState < 2) return message('Waiting for the camera. Try again in a moment.');
     capture.disabled = true;
@@ -147,12 +244,7 @@
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
     canvas.getContext('2d').drawImage(feed, (w - side) / 2, (h - side) / 2, side, side, 0, 0, side, side);
-    stopCamera();
-    canvas.toBlob(blob => {
-      if (signal.aborted) return;
-      if (!blob) return reset('Could not save the frame. Try again.');
-      review(new File([blob], 'camera.png', { type: 'image/png' }), 'camera');
-    }, 'image/png');
+    review(canvas, 'camera');
   };
 
   function showUsbSetup() {
@@ -206,6 +298,10 @@
     else input.click();
   };
   drop.onclick = () => input.click();
+  paperUpload.onclick = () => {
+    if (scanner.dataset.state === 'camera') reset();
+    input.click();
+  };
   input.onchange = () => { if (input.files[0]) review(input.files[0], 'upload'); };
   drop.ondragover = event => { event.preventDefault(); drop.classList.add('dragging'); };
   drop.ondragleave = () => drop.classList.remove('dragging');
