@@ -17,6 +17,8 @@ Camera photos differ from contact scans. The model is experimental and has no va
 3. Run `.\setup-scanner.cmd` from the project root. It downloads the hash-checked [embeddable 32-bit Python runtime](https://www.python.org/downloads/release/python-3119/) into `.scanner-runtime` on first use. The helper checks the DLL against the supplied signed build. The setup probe opens the reader to check its image dimensions without capturing a print.
 4. Start the local server as above. Click **Use USB scanner** and hold one finger still on the glass. The scan times out after 20 seconds. The local helper passes grayscale pixels through a pipe. The local API returns a PNG with caching disabled.
 
+The hosted site also shows **Use USB scanner**. It displays setup instructions and a link to the local scanner. Opening the link does not start a scan. Select **Use USB scanner** again on the local page to begin.
+
 The USB endpoint requires a same-origin request on loopback. It only accesses the reader on the Windows PC serving the page. Keep the service on loopback. The project excludes the runtime from Git and deployments. The vendor DLL remains outside the repository.
 
 ## Static hosting and mobile

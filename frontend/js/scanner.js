@@ -23,6 +23,7 @@
     get('instructions').textContent = instructions;
     get('scanner-status').textContent = status;
     get('sources').hidden = state !== 'idle';
+    get('usb-setup').hidden = state !== 'usb-setup';
     get('camera-controls').hidden = state !== 'camera';
     get('review').hidden = state !== 'review';
     get('cancel').hidden = state === 'idle';
@@ -154,18 +155,27 @@
     }, 'image/png');
   };
 
+  function showUsbSetup() {
+    show('usb-setup', 'Futronic FS88H', 'USB capture runs on the Windows PC connected to the reader.', 'Local setup');
+    get('local-scanner').focus({ preventScroll: true });
+  }
+
   async function usb() {
     const signal = begin();
+    if (!local) return showUsbSetup();
     show('usb', 'Futronic FS88H', 'Place one finger flat on the glass and hold still. The reader will capture the image automatically within 20 seconds.', 'Waiting for finger');
     get('cancel').focus({ preventScroll: true });
     try {
       const response = await fetch('/scanner/capture', {
         method: 'POST', headers: { 'X-RidgeVision-Capture': 'FS88H' }, signal, cache: 'no-store',
       });
-      if (!response.ok || response.headers.get('content-type') !== 'image/png') {
+      if (signal.aborted) return;
+      if ([404, 405].includes(response.status) || (response.ok && response.headers.get('content-type') !== 'image/png')) {
+        return showUsbSetup();
+      }
+      if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
-        const fallback = 'Open the local RidgeVision server on the PC connected to the FS88H.';
-        throw new Error(response.status === 404 ? fallback : detail.detail || fallback);
+        throw new Error(detail.detail || 'Could not start the FS88H. Check the reader and try again.');
       }
       const blob = await response.blob();
       if (!signal.aborted) review(new File([blob], 'fs88h.png', { type: 'image/png' }), 'usb');
@@ -189,7 +199,6 @@
 
   get('open-camera').onclick = () => camera();
   list.onchange = () => camera(list.value);
-  get('open-usb').hidden = !local;
   get('open-usb').onclick = usb;
   get('retake').onclick = () => {
     if (source === 'camera') camera();

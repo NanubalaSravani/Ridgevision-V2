@@ -75,7 +75,11 @@ footer.text-gray-400 { color: #6d6c81; }
 .primary { background: var(--accent); color: white; border-color: transparent; box-shadow: 0 3px 7px #6336d51a; }
 .primary:hover { background: #5325bc; border-color: transparent; }
 .action:disabled { opacity: .55; cursor: wait; }
-button:focus-visible, select:focus-visible { outline: 3px solid #ae8cfc; outline-offset: 3px; }
+button:focus-visible, select:focus-visible, .action:focus-visible { outline: 3px solid #ae8cfc; outline-offset: 3px; }
+.usb-steps { list-style: decimal; padding-left: 20px; margin-bottom: 24px; font-size: 14px; line-height: 1.55; }
+.usb-steps li { padding-left: 4px; margin-bottom: 10px; }
+.usb-steps li::marker { color: var(--accent); font-weight: 600; }
+.usb-steps code { color: #5230a5; overflow-wrap: anywhere; }
 .divider { font-size: 13px; color: #777389; gap: 14px; margin: 18px 0; }
 .divider::before, .divider::after { content: ""; height: 1px; background: #e9e7f2; flex: 1; }
 #drop-zone { border-style: dashed; border-color: #c1b3e4; background-color: #faf9fe; text-align: left;
@@ -96,7 +100,7 @@ select { margin: 5px 0 14px; min-height: 44px; }
   .scanner { grid-template-columns: 100%; max-width: 480px; border-radius: 20px; }
   .viewfinder { padding: 20px 0; gap: 14px; }
   .frame { width: min(72%, 32svh, 280px); }
-  [data-state="idle"] .frame { width: clamp(112px, 18svh, 168px); }
+  [data-state="idle"] .frame, [data-state="usb-setup"] .frame { width: clamp(112px, 18svh, 168px); }
   #scanner-status { font-size: 11px; padding: 4px 10px; }
   .panel { padding: 24px 6%; }
   #instructions { font-size: 14px; margin: 8px 0 18px; }

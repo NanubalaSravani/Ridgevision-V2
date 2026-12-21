@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles/utilities.css" />
   <link rel="stylesheet" href="styles/scanner.css" />
   <script src="config.js"></script>
-  <script src="js/scanner.js" defer></script>
+  <script src="js/scanner.js?v=2" defer></script>
 </head>
 <body class="min-h-screen font-sans text-gray-800 antialiased">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -61,6 +61,17 @@
             </button>
           </div>
           <input type="file" id="file-input" accept="image/png,image/jpeg,image/bmp,image/webp" hidden />
+          <div id="usb-setup" hidden>
+            <ol class="usb-steps">
+              <li>Connect the FS88H to your Windows PC and close the Futronic demo app.</li>
+              <li>In the RidgeVision folder, run <code>setup-scanner.cmd</code> once. Start <code>start-ridgevision.cmd</code> if the server is off.</li>
+              <li>Open the local scanner on that PC and select <strong>Use USB scanner</strong>.</li>
+            </ol>
+            <a id="local-scanner" class="action primary" href="http://127.0.0.1:8000/#open-usb" target="_blank" rel="noopener noreferrer">
+              Open local scanner
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6L10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
+            </a>
+          </div>
           <div id="camera-controls" hidden>
             <label id="camera-picker" hidden>Camera<select id="camera-list"></select></label>
             <button id="capture" type="button" class="action primary" disabled>
