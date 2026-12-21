@@ -1,4 +1,6 @@
 .git
+.scanner-runtime/
+.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/

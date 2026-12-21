@@ -1,11 +1,30 @@
-# Frontend Deployment
+# RidgeVision scanner
 
-The frontend is static HTML/CSS/JavaScript and can be deployed to Vercel, Netlify, or GitHub Pages.
+On this Windows PC, run `start-ridgevision.cmd` in the project root. The launcher prefers the project's virtual environment. To start manually, use Python 3.11 with the dependencies in `backend/requirements.txt`.
 
-For local testing, `frontend/js/app.js` uses:
-
-```text
-http://127.0.0.1:5837/predict
+```powershell
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-For deployment, copy `frontend/config.example.js` to `frontend/config.js`, change the URL to your deployed backend `/predict` endpoint, and include it before `frontend/js/app.js` in `index.html`.
+Open [the scanner](http://127.0.0.1:8000/). The page requests camera access only after **Open camera**. Center a clear print in the square. The camera stops on capture, cancellation or leaving the page. Camera snapshots, USB scans and file uploads all go through a local preview. **Analyze fingerprint** sends the selected image to the configured prediction server. Use **Cancel** or **Reset Scanner** to discard it.
+
+Camera photos differ from contact scans. The model is experimental and has no validation for determining a person's blood type from these captures. Phone unlock and laptop sign-in readers use [device-local verification](https://www.w3.org/TR/webauthn-2/#sctn-authenticator-biometrics) and do not provide fingerprint images to the website.
+
+## Futronic FS88H on Windows
+
+1. Connect the reader, install the [Futronic USB driver](https://www.futronic-tech.com/download.php) if needed, and close other applications using the reader.
+2. Keep the supplied x86 ScanAPI 13.12.5231.2079 package in `%USERPROFILE%\Downloads\ftrScanApiEx_v4.5\ftrScanApiEx_v4.5`. For another folder, set `$env:RIDGEVISION_FUTRONIC_DIR` to the directory with `ftrScanAPI.dll` in the terminal used for both setup and the server.
+3. Run `.\setup-scanner.cmd` from the project root. It downloads the hash-checked [embeddable 32-bit Python runtime](https://www.python.org/downloads/release/python-3119/) into `.scanner-runtime` on first use. The helper checks the DLL against the supplied signed build. The setup probe opens the reader to check its image dimensions without capturing a print.
+4. Start the local server as above. Click **Use USB scanner** and hold one finger still on the glass. The scan times out after 20 seconds. The local helper passes grayscale pixels through a pipe. The local API returns a PNG with caching disabled.
+
+The USB endpoint requires a same-origin request on loopback. It only accesses the reader on the Windows PC serving the page. Keep the service on loopback. The project excludes the runtime from Git and deployments. The vendor DLL remains outside the repository.
+
+## Static hosting and mobile
+
+Publish `frontend/` over HTTPS for [live camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia). A phone opening a plain HTTP LAN address cannot use live capture. When hosting separately, set `window.RIDGEVISION_API_URL` in `config.js` to the HTTPS prediction endpoint and allow the site's origin on the API. Camera and file capture work independently of the Windows SDK.
+
+The scanner uses local CSS. Rebuild the report's generated utilities if its Tailwind classes change, from the repository root.
+
+```sh
+npx --yes tailwindcss@3.4.17 -c frontend/tailwind.config.cjs -o frontend/styles/utilities.css --minify
+```

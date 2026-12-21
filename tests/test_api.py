@@ -1,6 +1,7 @@
 from io import BytesIO
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -8,16 +9,20 @@ from backend.main import app
 from backend.ml.inference.predictor import MODEL_OUTPUT_LABELS, RidgeVisionPredictor
 
 
-client = TestClient(app)
+@pytest.fixture(scope="module")
+def client():
+    # Run the same model startup hook used by uvicorn before checking /health.
+    with TestClient(app) as session:
+        yield session
 
 
-def test_health():
+def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
 
-def test_predict_accepts_image():
+def test_predict_accepts_image(client):
     array = np.zeros((96, 96), dtype=np.uint8)
     array[:, ::4] = 255
     image = Image.fromarray(array)
